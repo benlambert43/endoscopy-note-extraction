@@ -2,7 +2,7 @@
 
 Every variable the program and its scripts read or set, in one place. Other pages name a variable where it matters and link here for its default.
 
-On Argon, a variable exported in the shell that runs `qsub` reaches the job, because SGE imports the submitting environment by default (`-V`). For example: `NLP_PREFLIGHT_BUDGET=1200 qsub ~/nlp-study.job --analyze`.
+On Argon, a variable exported in the shell that runs `qsub` reaches the job, because SGE imports the submitting environment by default (`-V`). For example: `NLP_PREFLIGHT_BUDGET=1200 qsub ~/endoscopy-note-extraction.job --analyze`.
 
 ## Read by the program (`app.py`), on any machine
 
@@ -54,7 +54,7 @@ On Argon, a variable exported in the shell that runs `qsub` reaches the job, bec
 | `NLP_QUIET` | unset; the job and `setup.sh` set `1` | the env script | Suppress the banner the env script prints when sourced. |
 | `NLP_COLOR` | unset | the preflight | `1` forces colour when stdout is not a terminal. |
 
-## Set by `~/nlp-study-env.sh`
+## Set by `~/endoscopy-note-extraction-env.sh`
 
 Exported when it is sourced: `NLP_ENV_VERSION=2`, `NLP_REPO_DIR`, `NLP_VENV_DIR`, `NLP_SIF`, `NLP_MODELS_DIR`, `NLP_MODEL` (the first model), `NLP_MODELS` (all of them, space-separated), `NLP_PREFLIGHT`, `NLP_LOG_DIR`, `APPTAINER_CACHEDIR`, `APPTAINER_TMPDIR` and `PYTHONUNBUFFERED=1`. The last is there because stdout in a job is a pipe or a file, where Python would otherwise buffer it whole and the log would go silent while a model loads.
 

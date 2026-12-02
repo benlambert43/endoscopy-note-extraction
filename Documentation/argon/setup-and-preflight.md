@@ -18,7 +18,7 @@ It is safe to run again at any time: every resource is health-checked first (hea
 | Command | Run on | Effect |
 | --- | --- | --- |
 | `./setup.sh` | any node | Build or repair whatever is missing or broken, rewrite the generated scripts, then run the preflight at the highest tier the node allows. |
-| `./setup.sh --preflight` | any node | Check an existing install and run the preflight; build nothing. Refuses if a resource is not healthy, or if `~/nlp-study-env.sh` is missing or of another version. |
+| `./setup.sh --preflight` | any node | Check an existing install and run the preflight; build nothing. Refuses if a resource is not healthy, or if `~/endoscopy-note-extraction-env.sh` is missing or of another version. |
 | `./setup.sh --status` | any node | Report the repository, venv, image and models as `healthy`, `broken` (with the reason) or `absent`; whether the three generated scripts exist; whether a setup run holds the lock; whether `preserved/` holds data. Changes nothing, runs no model. |
 | `./setup.sh --force NAME` | login node | Rebuild one resource unconditionally: `repo`, `venv`, `deps`, `sif`, `model` or `all`. Repeatable; `--force=NAME` also works. |
 | `./setup.sh --clean [-y]` | login node | Move user data aside to `preserved/`, then delete the repository, venv, preflight script, image, model store and Apptainer caches. Asks for a typed `yes`; `-y` or `--yes` skips the question and is required without a terminal. Leaves the job script, the env script, the logs and `preserved/` alone. |
@@ -27,6 +27,31 @@ It is safe to run again at any time: every resource is health-checked first (hea
 The environment variables that tune it are in [reference/environment-variables.md](../reference/environment-variables.md#read-by-setupsh-when-it-runs).
 
 **Deploying a code change.** The Argon checkout is a clone of `github.com/benlambert43/endoscopy-note-extraction` (`NLP_REPO_URL` points it at a fork or mirror). Develop locally, push to `main`, then run `./setup.sh` on a login node, which fast-forwards the checkout and fetches whatever the new code needs. Do not edit files in the Argon checkout: a modified working tree blocks the pull.
+
+## Moving an install made under the name `nlp-study`
+
+Installs made before the project was renamed keep their files under `nlp-study`: `SCRATCH/nlp-study`, `SCRATCH/nlp-study-assets`, `~/nlp-study-logs`, `~/nlp-study.job` and `~/nlp-study-env.sh`. `setup.sh` and `migrate.sh` look only for the names in [cluster-environment.md](cluster-environment.md#where-everything-lives), so they would build a fresh install beside the old one and download the models again. Move the old one once, on a login node, with no job queued or running (`qstat -u $USER`):
+
+```bash
+for r in /scratch/Users/$USER /nfsscratch/Users/$USER; do
+  for d in nlp-study nlp-study-assets; do
+    if [ -d "$r/$d" ] && [ ! -e "$r/${d/nlp-study/endoscopy-note-extraction}" ]; then mv "$r/$d" "$r/${d/nlp-study/endoscopy-note-extraction}"; fi
+  done
+done
+if [ -d ~/nlp-study-logs ] && [ ! -e ~/endoscopy-note-extraction-logs ]; then mv ~/nlp-study-logs ~/endoscopy-note-extraction-logs; fi
+rm -f ~/nlp-study.job ~/nlp-study-env.sh
+cd /nfsscratch/Users/$USER/endoscopy-note-extraction/repo
+git remote set-url origin https://github.com/benlambert43/endoscopy-note-extraction.git
+git fetch origin && git reset --hard origin/main
+```
+
+The checkout has to be pointed at the current repository and reset to it, because the repository it was cloned from is gone and its history is not shared with this one, so `setup.sh` cannot fast-forward it. The reset changes tracked files only; `notes.csv`, `data.db` and `output/` are untracked and stay. An install still on 2.0 now goes through [migration-2.0-to-2.1.md](migration-2.0-to-2.1.md#the-procedure) from step 1. Then rebuild the venv, which records its own absolute path and stops working once moved, and let `setup.sh` write the new job and env scripts:
+
+```bash
+./setup.sh --force venv
+```
+
+The image and the model store do not depend on their path and are kept.
 
 ## Resources and their health checks
 
@@ -53,11 +78,11 @@ pip runs again only when `requirements.txt` changes, when the requirements stop 
 5. **Virtual environment and dependencies.** As in the table above. pip runs with `--only-binary=:all:` by default, so a missing wheel fails fast with the package name instead of a long failed compile.
 6. **Container image.** [Below](#the-container-image). Warns if the image's Ollama version is unknown or newer than 0.24.0.
 7. **Models.** [Below](#the-models).
-8. **Generated scripts.** Writes the preflight script, `~/nlp-study-env.sh` and `~/nlp-study.job`.
+8. **Generated scripts.** Writes the preflight script, `~/endoscopy-note-extraction-env.sh` and `~/endoscopy-note-extraction.job`.
 9. **Preflight** at the highest tier the node allows. A failure stops the run but leaves the build intact.
 10. **Summary**, with the next step: after a live check it is `qsub`; after static checks it is `qlogin` and `./setup.sh` again.
 
-Every run is transcribed to `~/nlp-study-logs/setup-<timestamp>.log`. Ctrl-C or TERM exits 130. However the script ends, it kills a download in progress, stops any Ollama it started, and releases the lock.
+Every run is transcribed to `~/endoscopy-note-extraction-logs/setup-<timestamp>.log`. Ctrl-C or TERM exits 130. However the script ends, it kills a download in progress, stops any Ollama it started, and releases the lock.
 
 **The setup lock.** One builder at a time per scratch tree, because two concurrent runs would append to the same partial downloads. The lock is the directory `.setup.lock/` under the project root (creating a directory is atomic, on NFS too); its `owner` file holds the host, pid and start time. A lock whose owner is a dead process on the same host, or that is older than six hours, is stale and taken over. `migrate.sh` uses the same lock.
 
@@ -67,7 +92,7 @@ Every run is transcribed to `~/nlp-study-logs/setup-<timestamp>.log`. Ctrl-C or 
 
 The image is pulled to `ollama.partial.sif` and renamed to `ollama.sif` on success, so an existing `ollama.sif` is always a complete one. The reference it was pulled from is recorded beside it in `ollama.sif.image`: selecting a different image (`NLP_OLLAMA_IMAGE`) means a re-pull, except offline, where the existing image is kept with a warning. The image's Ollama version is read from the tag it was pulled under; it is unknown for `latest` or a digest.
 
-**Capping the conversion.** `apptainer pull` converts the image with `mksquashfs`, whose defaults (every CPU, a quarter of the RAM) break the login-node limit, and Apptainer 1.3 has no option for this on pull. Apptainer resolves `mksquashfs` through `PATH` unless `apptainer.conf` pins a path, so `setup.sh` writes a wrapper, `nlp-study-assets/bin/mksquashfs`, that runs the real tool with caps and puts it first on `PATH` for the pull:
+**Capping the conversion.** `apptainer pull` converts the image with `mksquashfs`, whose defaults (every CPU, a quarter of the RAM) break the login-node limit, and Apptainer 1.3 has no option for this on pull. Apptainer resolves `mksquashfs` through `PATH` unless `apptainer.conf` pins a path, so `setup.sh` writes a wrapper, `endoscopy-note-extraction-assets/bin/mksquashfs`, that runs the real tool with caps and puts it first on `PATH` for the pull:
 
 - `-processors` set to the job's slots (1 outside a job), when the tool supports it;
 - `-mem 2G` when the tool supports it; otherwise bounded queue sizes (`-read-queue 64 -write-queue 256 -fragment-queue 64`), because older squashfs-tools, such as 4.3 on CentOS 7, reject `-mem`, and an unknown option fails the whole pull.
@@ -95,17 +120,17 @@ Blobs that are already complete are reused. `--force model` wipes the blob direc
 
 All three are written atomically (to a temporary file, then renamed), so a job that sources one never sees it half written. They are **regenerated on every setup run: do not edit them by hand**. Tune the job through the `NLP_JOB_*` variables and run `./setup.sh` again, or pass options to `qsub`.
 
-- **The job script**, `~/nlp-study.job`, is what `qsub` runs: [running-jobs.md](running-jobs.md#what-a-job-does).
+- **The job script**, `~/endoscopy-note-extraction.job`, is what `qsub` runs: [running-jobs.md](running-jobs.md#what-a-job-does).
 - **The preflight script**, `nlp-preflight.py` next to the repository on scratch, is [the gate below](#the-preflight-gate).
-- **The env script**, `~/nlp-study-env.sh`, is described next.
+- **The env script**, `~/endoscopy-note-extraction-env.sh`, is described next.
 
 ### The env script
 
-`~/nlp-study-env.sh` is the single definition of how Ollama is started and stopped. The job script, `setup.sh --preflight` and interactive sessions all source it. Sourcing it exports the paths ([reference/environment-variables.md](../reference/environment-variables.md#set-by-nlp-study-envsh)), changes to the repository directory, activates the venv, and defines:
+`~/endoscopy-note-extraction-env.sh` is the single definition of how Ollama is started and stopped. The job script, `setup.sh --preflight` and interactive sessions all source it. Sourcing it exports the paths ([reference/environment-variables.md](../reference/environment-variables.md#set-by-endoscopy-note-extraction-envsh)), changes to the repository directory, activates the venv, and defines:
 
 | Function | What it does |
 | --- | --- |
-| `nlp_start_ollama` | Starts a private Ollama server for this shell or job. Refuses on a login node, and outside an SGE job unless `NLP_ALLOW_INFERENCE=1`. Picks a free loopback port and exports `OLLAMA_HOST`; runs `ollama serve` in the container, with `--nv` only if `nvidia-smi -L` succeeds; logs to `~/nlp-study-logs/ollama-<JOB_ID>.log`; waits up to 180 seconds for the server to answer. If a server it started is still alive, it reports that and returns. |
+| `nlp_start_ollama` | Starts a private Ollama server for this shell or job. Refuses on a login node, and outside an SGE job unless `NLP_ALLOW_INFERENCE=1`. Picks a free loopback port and exports `OLLAMA_HOST`; runs `ollama serve` in the container, with `--nv` only if `nvidia-smi -L` succeeds; logs to `~/endoscopy-note-extraction-logs/ollama-<JOB_ID>.log`; waits up to 180 seconds for the server to answer. If a server it started is still alive, it reports that and returns. |
 | `nlp_stop_ollama` | Stops that server: TERM, then KILL after 10 seconds. |
 | `nlp_preflight [tier]` | Runs the preflight for every model in `NLP_MODELS`. Tier 1, the default, needs `nlp_start_ollama` first; `nlp_preflight 0` runs the static checks. |
 | `nlp_has_gpu` | Whether `nvidia-smi` sees a GPU. |
@@ -146,14 +171,14 @@ The result is `PREFLIGHT PASSED`, with the number of warnings, or `PREFLIGHT FAI
 | Where it runs | Calls per model | Budget per call |
 | --- | --- | --- |
 | `./setup.sh` inside `qlogin`, `./setup.sh --preflight`, `nlp_preflight` | 3 (`NLP_PREFLIGHT_REPS`) | 600 s (`NLP_PREFLIGHT_BUDGET`) |
-| Inside `~/nlp-study.job` | 1 | 600 s |
+| Inside `~/endoscopy-note-extraction.job` | 1 | 600 s |
 
 On a CPU node a large model can exceed 600 seconds for one call. Raise `NLP_PREFLIGHT_BUDGET` only when CPU inference is intended.
 
 ### Running it directly
 
 ```bash
-python /nfsscratch/Users/$USER/nlp-study/nlp-preflight.py --repo /nfsscratch/Users/$USER/nlp-study/repo --model mistral-small3.2:24b-instruct-2506-q4_K_M --model gemma4:26b-a4b-it-q4_K_M --model gpt-oss:20b --models-dir /nfsscratch/Users/$USER/nlp-study-assets/ollama-models --tier 1 --reps 3 --budget 600 --notes 5000
+python /nfsscratch/Users/$USER/endoscopy-note-extraction/nlp-preflight.py --repo /nfsscratch/Users/$USER/endoscopy-note-extraction/repo --model mistral-small3.2:24b-instruct-2506-q4_K_M --model gemma4:26b-a4b-it-q4_K_M --model gpt-oss:20b --models-dir /nfsscratch/Users/$USER/endoscopy-note-extraction-assets/ollama-models --tier 1 --reps 3 --budget 600 --notes 5000
 ```
 
 `--model` is given once per model, in run order. For tier 1, `OLLAMA_HOST` must already be exported and a server listening; `nlp_start_ollama` does both. `--notes` overrides the row count used for the projection.

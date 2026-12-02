@@ -6,9 +6,9 @@ readonly REPO_URL="${NLP_REPO_URL:-https://github.com/benlambert43/endoscopy-not
 readonly OLLAMA_DRIVER535_MAX="0.24.0"
 readonly OLLAMA_IMAGE="${NLP_OLLAMA_IMAGE:-docker://ollama/ollama:${OLLAMA_DRIVER535_MAX}}"
 readonly REQUIRES_VERIFIED="${NLP_REQUIRES_VERIFIED-gpt-oss:20b}"
-readonly JOB_SCRIPT="${HOME}/nlp-study.job"
-readonly ENV_SCRIPT="${HOME}/nlp-study-env.sh"
-readonly LOG_DIR="${HOME}/nlp-study-logs"
+readonly JOB_SCRIPT="${HOME}/endoscopy-note-extraction.job"
+readonly ENV_SCRIPT="${HOME}/endoscopy-note-extraction-env.sh"
+readonly LOG_DIR="${HOME}/endoscopy-note-extraction-logs"
 SETUP_LOG="${LOG_DIR}/setup-$(date +%Y%m%d-%H%M%S).log"; readonly SETUP_LOG
 readonly PIP_ARGS_DEFAULT="--only-binary=:all:"
 readonly JOB_QUEUE="${NLP_JOB_QUEUE:-UI-GPU}" JOB_SLOTS="${NLP_JOB_SLOTS:-8}" JOB_HRT="${NLP_JOB_HRT:-24:00:00}"
@@ -57,7 +57,7 @@ Usage:
    ./setup.sh --force NAME    rebuild repo|venv|deps|sif|model|all
    ./setup.sh --clean [-y]    remove everything on scratch (PHI is moved aside)
 
-Sequence:  [login] ./setup.sh  ->  [qlogin] ./setup.sh  ->  [login] qsub ~/nlp-study.job --analyze --csv ./notes.csv
+Sequence:  [login] ./setup.sh  ->  [qlogin] ./setup.sh  ->  [login] qsub ~/endoscopy-note-extraction.job --analyze --csv ./notes.csv
 
 Optional environment overrides:
    MODEL="name:tag [name:tag ...]"  models to fetch, space-separated (default: the MODELS block in llm_analysis.py; hf.co/... works)
@@ -786,7 +786,7 @@ def main():
     ap.add_argument("--budget", type=int, default=int(os.environ.get("NLP_PREFLIGHT_BUDGET", "600")))
     ap.add_argument("--notes", type=int, default=0, help="rows in notes.csv, for the projection (default: counted)")
     args = ap.parse_args()
-    print(paint("1", f"nlp-study preflight, tier {args.tier}: repo={args.repo} models={' '.join(args.models)}"))
+    print(paint("1", f"endoscopy-note-extraction preflight, tier {args.tier}: repo={args.repo} models={' '.join(args.models)}"))
 
     mods = tier0(args.repo, args.models, args.models_dir)
     if args.tier >= 1 and mods and not FAILS:
@@ -896,7 +896,7 @@ nlp_preflight() {
 
 cd "$NLP_REPO_DIR" && . "${NLP_VENV_DIR}/bin/activate"
 if [ -z "${NLP_QUIET:-}" ]; then
-    echo "nlp-study ready: repo ${NLP_REPO_DIR}, models ${NLP_MODELS}"
+    echo "endoscopy-note-extraction ready: repo ${NLP_REPO_DIR}, models ${NLP_MODELS}"
     echo "  nlp_start_ollama   then   nlp_preflight   then   python app.py --analyze --csv ./notes.csv"
 fi
 EOF
@@ -906,7 +906,7 @@ EOF
     {
         cat <<EOF
 #!/bin/bash
-#\$ -N nlp-study
+#\$ -N endoscopy-note-extraction
 #\$ -q ${JOB_QUEUE}
 #\$ -pe smp ${JOB_SLOTS}
 #\$ -l h_rt=${JOB_HRT}
@@ -922,7 +922,7 @@ EOF
         cat <<'EOF'
 set -u
 job_started=$(date +%s)
-echo "nlp-study job ${JOB_ID:-?} on $(hostname), $(date); slots ${NSLOTS:-?}; models ${NLP_MODELS}; args: $*"
+echo "endoscopy-note-extraction job ${JOB_ID:-?} on $(hostname), $(date); slots ${NSLOTS:-?}; models ${NLP_MODELS}; args: $*"
 
 case " $* " in
     *" --csv"*|*" --clean "*) ;;
@@ -965,9 +965,9 @@ while kill -0 "$app_pid" 2>/dev/null; do rc=0; wait "$app_pid" || rc=$?; done
 trap - TERM HUP USR1 USR2
 case "$rc" in
     0) echo "app.py finished at $(date): every note analysed, consensus built, exports written unless they existed" ;;
-    2) echo "app.py stopped at $(date) with work left (time limit, or stopped early: see above); every stored result is kept. Resume: qsub ~/nlp-study.job --analyze" >&2 ;;
+    2) echo "app.py stopped at $(date) with work left (time limit, or stopped early: see above); every stored result is kept. Resume: qsub ~/endoscopy-note-extraction.job --analyze" >&2 ;;
     3) echo "app.py did not start: another run holds data.db (see above)" >&2 ;;
-    *) echo "app.py exited ${rc} at $(date) (143: stopped by TERM, or the memory limit outside all.q; 137: killed). Every stored result is kept; resume: qsub ~/nlp-study.job --analyze" >&2 ;;
+    *) echo "app.py exited ${rc} at $(date) (143: stopped by TERM, or the memory limit outside all.q; 137: killed). Every stored result is kept; resume: qsub ~/endoscopy-note-extraction.job --analyze" >&2 ;;
 esac
 exit "$rc"
 EOF
@@ -1044,8 +1044,8 @@ resolve_scratch_roots() {
     local -a bulk=("/nfsscratch/Users/${HAWKID}" "/scratch/Users/${HAWKID}")
     [[ -z "${NLP_FAST_ROOT:-}" ]] || fast=("$NLP_FAST_ROOT")
     [[ -z "${NLP_BULK_ROOT:-}" ]] || bulk=("$NLP_BULK_ROOT")
-    for c in "${fast[@]}"; do if probe_writable "$c"; then PROJECT_ROOT="${c}/nlp-study"; break; fi; done
-    for c in "${bulk[@]}"; do if probe_writable "$c"; then ASSET_ROOT="${c}/nlp-study-assets"; break; fi; done
+    for c in "${fast[@]}"; do if probe_writable "$c"; then PROJECT_ROOT="${c}/endoscopy-note-extraction"; break; fi; done
+    for c in "${bulk[@]}"; do if probe_writable "$c"; then ASSET_ROOT="${c}/endoscopy-note-extraction-assets"; break; fi; done
     [[ -n "$PROJECT_ROOT" && -n "$ASSET_ROOT" ]] \
         || die "No writable scratch dir for ${HAWKID} under /scratch/Users or /nfsscratch/Users. Ask research-computing@uiowa.edu, or set NLP_FAST_ROOT and NLP_BULK_ROOT."
 }
@@ -1254,7 +1254,7 @@ cat <<EOF
   Put notes.csv at ${REPO_DIR}/notes.csv, then:
     1. ${NEXT_STEP}
     2. qsub ${JOB_SCRIPT} --analyze --csv ./notes.csv   # from a login node
-       qstat -u ${HAWKID}    /    tail -f ${LOG_DIR}/nlp-study.o<JOB_ID>
+       qstat -u ${HAWKID}    /    tail -f ${LOG_DIR}/endoscopy-note-extraction.o<JOB_ID>
 
   Interactive instead:  source ${ENV_SCRIPT}; nlp_start_ollama; nlp_preflight; python app.py --analyze --csv ./notes.csv
   Scratch is purged on a schedule: copy ${REPO_DIR}/output somewhere durable when done.

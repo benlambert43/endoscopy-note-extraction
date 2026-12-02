@@ -62,22 +62,22 @@ GPU use needs three things to line up: a GPU queue, a GPU request (`-l ngpus=1`,
 
 | What | Path |
 | --- | --- |
-| Repository checkout: the working directory of every run | `SCRATCH/nlp-study/repo` |
-| Notes input (PHI) | `SCRATCH/nlp-study/repo/notes.csv` |
-| Database, its backup and its lock (PHI) | `SCRATCH/nlp-study/repo/data.db`, `data.db.backup`, `data.db.lock` |
-| Exports (PHI) | `SCRATCH/nlp-study/repo/output/` |
-| Virtual environment | `SCRATCH/nlp-study/venv` |
-| Dependency stamp: the hash of `requirements.txt` plus `check` or `nocheck` | `SCRATCH/nlp-study/venv/.requirements.sha256` |
-| Generated preflight script | `SCRATCH/nlp-study/nlp-preflight.py` |
-| Setup lock: its `owner` file holds host, pid and start time | `SCRATCH/nlp-study/.setup.lock/` |
-| User data moved aside by `--clean`, a rebuild or a migration (PHI) | `SCRATCH/nlp-study/preserved/<timestamp>/` |
-| Container image, and the image reference it was pulled from | `SCRATCH/nlp-study-assets/ollama.sif`, `ollama.sif.image` (a pull in progress: `ollama.partial.sif`) |
-| Model store, bound to `/models` inside the container | `SCRATCH/nlp-study-assets/ollama-models`, holding `manifests/<host>/<namespace>/<name>/<tag>` and `blobs/sha256-<hex>` |
-| Apptainer cache and temporary directory | `SCRATCH/nlp-study-assets/apptainer-cache`, `apptainer-tmp` |
-| Generated `mksquashfs` wrapper | `SCRATCH/nlp-study-assets/bin/mksquashfs` |
-| Generated job script | `HOME/nlp-study.job` |
-| Generated environment script | `HOME/nlp-study-env.sh` |
-| Job log, stdout and stderr together | `HOME/nlp-study-logs/nlp-study.o<JOB_ID>` |
-| Ollama server log | `HOME/nlp-study-logs/ollama-<JOB_ID>.log` (`ollama-<pid>.log` outside a job) |
-| Setup transcripts, deleted after 30 days | `HOME/nlp-study-logs/setup-<YYYYMMDD-HHMMSS>.log` |
-| Migration transcripts | `HOME/nlp-study-logs/migrate-<YYYYMMDD-HHMMSS>.log` |
+| Repository checkout: the working directory of every run | `SCRATCH/endoscopy-note-extraction/repo` |
+| Notes input (PHI) | `SCRATCH/endoscopy-note-extraction/repo/notes.csv` |
+| Database, its backup and its lock (PHI) | `SCRATCH/endoscopy-note-extraction/repo/data.db`, `data.db.backup`, `data.db.lock` |
+| Exports (PHI) | `SCRATCH/endoscopy-note-extraction/repo/output/` |
+| Virtual environment | `SCRATCH/endoscopy-note-extraction/venv` |
+| Dependency stamp: the hash of `requirements.txt` plus `check` or `nocheck` | `SCRATCH/endoscopy-note-extraction/venv/.requirements.sha256` |
+| Generated preflight script | `SCRATCH/endoscopy-note-extraction/nlp-preflight.py` |
+| Setup lock: its `owner` file holds host, pid and start time | `SCRATCH/endoscopy-note-extraction/.setup.lock/` |
+| User data moved aside by `--clean`, a rebuild or a migration (PHI) | `SCRATCH/endoscopy-note-extraction/preserved/<timestamp>/` |
+| Container image, and the image reference it was pulled from | `SCRATCH/endoscopy-note-extraction-assets/ollama.sif`, `ollama.sif.image` (a pull in progress: `ollama.partial.sif`) |
+| Model store, bound to `/models` inside the container | `SCRATCH/endoscopy-note-extraction-assets/ollama-models`, holding `manifests/<host>/<namespace>/<name>/<tag>` and `blobs/sha256-<hex>` |
+| Apptainer cache and temporary directory | `SCRATCH/endoscopy-note-extraction-assets/apptainer-cache`, `apptainer-tmp` |
+| Generated `mksquashfs` wrapper | `SCRATCH/endoscopy-note-extraction-assets/bin/mksquashfs` |
+| Generated job script | `HOME/endoscopy-note-extraction.job` |
+| Generated environment script | `HOME/endoscopy-note-extraction-env.sh` |
+| Job log, stdout and stderr together | `HOME/endoscopy-note-extraction-logs/endoscopy-note-extraction.o<JOB_ID>` |
+| Ollama server log | `HOME/endoscopy-note-extraction-logs/ollama-<JOB_ID>.log` (`ollama-<pid>.log` outside a job) |
+| Setup transcripts, deleted after 30 days | `HOME/endoscopy-note-extraction-logs/setup-<YYYYMMDD-HHMMSS>.log` |
+| Migration transcripts | `HOME/endoscopy-note-extraction-logs/migrate-<YYYYMMDD-HHMMSS>.log` |

@@ -2,9 +2,9 @@
 set -Eeuo pipefail
 
 readonly HAWKID="${USER:-$(id -un)}"
-readonly JOB_SCRIPT="${HOME}/nlp-study.job"
-readonly ENV_SCRIPT="${HOME}/nlp-study-env.sh"
-readonly LOG_DIR="${HOME}/nlp-study-logs"
+readonly JOB_SCRIPT="${HOME}/endoscopy-note-extraction.job"
+readonly ENV_SCRIPT="${HOME}/endoscopy-note-extraction-env.sh"
+readonly LOG_DIR="${HOME}/endoscopy-note-extraction-logs"
 readonly MODEL_OVERRIDE="${MODEL:-}"
 readonly MIGRATION_2_0_COMMIT="4e50269"
 readonly MARKER_2_1="note_shortening.py"
@@ -216,8 +216,8 @@ if curl -sfI --max-time 15 https://github.com >/dev/null 2>&1; then
 else
     HAVE_NET=0; warn "No outbound HTTPS from this node: the checkout is migrated as it is, without fetching."
 fi
-if command -v qstat >/dev/null 2>&1 && qstat -u "$HAWKID" 2>/dev/null | grep 'nlp-study' >/dev/null; then
-    die "An nlp-study job is queued or running for ${HAWKID} (qstat -u ${HAWKID}). It uses the database this script changes; wait for it or qdel it (a chained job resumes where it stopped)."
+if command -v qstat >/dev/null 2>&1 && qstat -u "$HAWKID" -r 2>/dev/null | grep -E '^[[:space:]]*Full jobname:[[:space:]]+endoscopy-note-extraction[[:space:]]*$' >/dev/null; then
+    die "An endoscopy-note-extraction job is queued or running for ${HAWKID} (qstat -u ${HAWKID}). It uses the database this script changes; wait for it or qdel it (a chained job resumes where it stopped)."
 fi
 
 section "Scratch layout"
@@ -228,8 +228,8 @@ resolve_scratch_roots() {
     local -a bulk=("/nfsscratch/Users/${HAWKID}" "/scratch/Users/${HAWKID}")
     [[ -z "${NLP_FAST_ROOT:-}" ]] || fast=("$NLP_FAST_ROOT")
     [[ -z "${NLP_BULK_ROOT:-}" ]] || bulk=("$NLP_BULK_ROOT")
-    for c in "${fast[@]}"; do if probe_writable "$c"; then PROJECT_ROOT="${c}/nlp-study"; break; fi; done
-    for c in "${bulk[@]}"; do if probe_writable "$c"; then ASSET_ROOT="${c}/nlp-study-assets"; break; fi; done
+    for c in "${fast[@]}"; do if probe_writable "$c"; then PROJECT_ROOT="${c}/endoscopy-note-extraction"; break; fi; done
+    for c in "${bulk[@]}"; do if probe_writable "$c"; then ASSET_ROOT="${c}/endoscopy-note-extraction-assets"; break; fi; done
     [[ -n "$PROJECT_ROOT" && -n "$ASSET_ROOT" ]] \
         || die "No writable scratch dir for ${HAWKID} under /scratch/Users or /nfsscratch/Users. Set NLP_FAST_ROOT and NLP_BULK_ROOT."
 }
@@ -285,7 +285,7 @@ fi
 if [[ -n "$GIT_REMOTE_REF" ]]; then
     GIT_TARGET_SHA="$(git_in "$REPO_DIR" rev-parse --short "$GIT_REMOTE_REF")"
     git_in "$REPO_DIR" cat-file -e "${GIT_REMOTE_REF}:${MARKER_2_1}" 2>/dev/null \
-        || die "[repo] origin/${GIT_TARGET} (${GIT_TARGET_SHA}) is still 2.0 (no ${MARKER_2_1}). Merge nlp-study-v2.1 into ${GIT_TARGET} and push, or pass --branch nlp-study-v2.1."
+        || die "[repo] origin/${GIT_TARGET} (${GIT_TARGET_SHA}) is still 2.0 (no ${MARKER_2_1}). Merge the 2.1 branch into ${GIT_TARGET} and push, or pass --branch <branch carrying 2.1>."
     behind="$(git_in "$REPO_DIR" rev-list --count "HEAD..${GIT_REMOTE_REF}")"
     ahead="$(git_in "$REPO_DIR" rev-list --count "${GIT_REMOTE_REF}..HEAD")"
     if [[ "$GIT_TARGET" != "$CUR_BRANCH" ]]; then
@@ -542,9 +542,9 @@ cat <<EOF
     1. cd ${REPO_DIR} && ./setup.sh
        It will: re-check the venv's dependency stamp, keep the pinned image, download
        ${MODELS[*]:-the models} where missing (about 15 GB for mistral-small3.2, resumable), write the
-       2.1 ~/nlp-study.job (queue UI-GPU, one GPU) and ~/nlp-study-env.sh, and run the static preflight.
+       2.1 ~/endoscopy-note-extraction.job (queue UI-GPU, one GPU) and ~/endoscopy-note-extraction-env.sh, and run the static preflight.
     2. qlogin -q UI-GPU -pe smp 8 -l ngpus=1   then   ./setup.sh      # live check of all three models on a GPU node
-    3. qsub ~/nlp-study.job --analyze --csv ./notes.csv
+    3. qsub ~/endoscopy-note-extraction.job --analyze --csv ./notes.csv
        mistral-small3.2 analyses every note; gemma4 and gpt-oss only the notes requeued above; then the
        consensus is rebuilt and output/results.csv and results-review.csv are written with the 2.1 columns.
 EOF

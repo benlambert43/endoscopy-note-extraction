@@ -2,19 +2,19 @@
 
 How to run the analysis on Argon: one batch job, an interactive session, and the chain of jobs that carries the full corpus over several weeks, with how to check on it, stop it, resume it and collect the results. The install must already pass its preflight ([quick-start.md](quick-start.md)).
 
-Commands assume the standard layout, with the repository at `/nfsscratch/Users/$USER/nlp-study/repo` and job logs in `/Users/$USER/nlp-study-logs/` ([cluster-environment.md](cluster-environment.md#where-everything-lives)). Run them on a **login node** unless a step says otherwise. What the program itself does in a run is in [command-line.md](../command-line.md).
+Commands assume the standard layout, with the repository at `/nfsscratch/Users/$USER/endoscopy-note-extraction/repo` and job logs in `/Users/$USER/endoscopy-note-extraction-logs/` ([cluster-environment.md](cluster-environment.md#where-everything-lives)). Run them on a **login node** unless a step says otherwise. What the program itself does in a run is in [command-line.md](../command-line.md).
 
 ## One batch job
 
 ```bash
-qsub ~/nlp-study.job --analyze --csv ./notes.csv
+qsub ~/endoscopy-note-extraction.job --analyze --csv ./notes.csv
 ```
 
 Everything after the script name is passed to `app.py` unchanged. `./notes.csv` means `repo/notes.csv`: the job changes to the repository directory before it runs anything, so it does not matter where `qsub` was run.
 
 ### What a job does
 
-1. **Sources `~/nlp-study-env.sh`**: the paths, the helper functions, the repository as working directory, the venv.
+1. **Sources `~/endoscopy-note-extraction-env.sh`**: the paths, the helper functions, the repository as working directory, the venv.
 2. **Ends at once if there is nothing to do.** Unless the arguments include `--csv` or `--clean` (or `NLP_ALWAYS_RUN=1` is set), it runs `python app.py --work-left`. A job with no work left, such as a surplus job in a chain, prints `Nothing left to do; the job ends without starting Ollama.` and exits 0 within seconds.
 3. **Starts Ollama** in the container on a random loopback port, with the GPU if one is visible, and stops it again when the job exits.
 4. **Runs the tier 1 preflight**, one call per model (skipped with `NLP_SKIP_PREFLIGHT=1`). A failure ends the job with `Preflight failed; not starting app.py.`
@@ -38,19 +38,19 @@ Written into the job script by `setup.sh`:
 
 | Directive | Value | Changed with |
 | --- | --- | --- |
-| `-N nlp-study` | The job name, which names the log `nlp-study.o<JOB_ID>` | |
+| `-N endoscopy-note-extraction` | The job name, which names the log `endoscopy-note-extraction.o<JOB_ID>`. `qstat -u $USER` shows only its first 10 characters, `endoscopy-`; `qstat -u $USER -r` shows it whole | |
 | `-q UI-GPU` | The queue | `NLP_JOB_QUEUE` |
 | `-pe smp 8` | 8 slots | `NLP_JOB_SLOTS` |
 | `-l h_rt=24:00:00` | 24 hours of walltime | `NLP_JOB_HRT` |
 | `-l ngpus=1` | One GPU | `NLP_JOB_GPU` (`0` drops it) |
 | `-l <complex>` | A card type, only when asked | `NLP_JOB_GPU_TYPE` |
-| `-j y`, `-o /Users/$USER/nlp-study-logs/` | One log file, stdout and stderr together | |
+| `-j y`, `-o /Users/$USER/endoscopy-note-extraction-logs/` | One log file, stdout and stderr together | |
 | `-m ea` | Mail at the job's end and on abort, to the account default for the HawkID | |
 
 To change the defaults, set the variables and run `./setup.sh` again. To change them for one submission, give the options to `qsub`, which override the directives in the script:
 
 ```bash
-qsub -pe smp 16 -l h_rt=48:00:00 ~/nlp-study.job --analyze --csv ./notes.csv
+qsub -pe smp 16 -l h_rt=48:00:00 ~/endoscopy-note-extraction.job --analyze --csv ./notes.csv
 ```
 
 **Queues.** `UI-GPU` has the GPU nodes and is the default. `UI` is the general queue and `UI-HM` the high-memory one. `all.q` has no limit but is subordinate to the others: its jobs are evicted with TERM when a higher-priority queue needs the node.
@@ -66,7 +66,7 @@ qlogin -q UI-GPU -pe smp 8 -l ngpus=1
 ```
 
 ```bash
-source ~/nlp-study-env.sh
+source ~/endoscopy-note-extraction-env.sh
 nlp_start_ollama
 nlp_preflight
 python app.py --analyze --csv ./notes.csv
@@ -83,10 +83,10 @@ All of these are safe while a job is running.
 | --- | --- |
 | Your jobs and their states | `qstat -u $USER` |
 | One job's request and the scheduler's messages | `qstat -j <JOB_ID>` |
-| The run as it happens: a line per note, a `progress` line every 10 notes with the time remaining, a heartbeat every 60 seconds during a model call; the `load` line says whether each model landed on the GPU ([command-line.md](../command-line.md#the-log)) | `tail -f /Users/$USER/nlp-study-logs/nlp-study.o<JOB_ID>` |
-| The notes each model still has to do | `source ~/nlp-study-env.sh && python app.py --work-left` |
-| The status report: notes done per model, whether a run holds the database, when the last backup was taken | `source ~/nlp-study-env.sh && python app.py` |
-| The Ollama server's own log | `~/nlp-study-logs/ollama-<JOB_ID>.log` |
+| The run as it happens: a line per note, a `progress` line every 10 notes with the time remaining, a heartbeat every 60 seconds during a model call; the `load` line says whether each model landed on the GPU ([command-line.md](../command-line.md#the-log)) | `tail -f /Users/$USER/endoscopy-note-extraction-logs/endoscopy-note-extraction.o<JOB_ID>` |
+| The notes each model still has to do | `source ~/endoscopy-note-extraction-env.sh && python app.py --work-left` |
+| The status report: notes done per model, whether a run holds the database, when the last backup was taken | `source ~/endoscopy-note-extraction-env.sh && python app.py` |
+| The Ollama server's own log | `~/endoscopy-note-extraction-logs/ollama-<JOB_ID>.log` |
 | A finished job's exit status, wallclock and `maxvmem` | `qacct -j <JOB_ID>` |
 
 A read-only count in the database also works; the query is in [command-line.md](../command-line.md#inspecting-the-data).
@@ -112,9 +112,9 @@ At 60 seconds per note the models are not on a GPU: read the preflight's placeme
 Stage the notes and pass the preflight first. Then submit the whole chain at once. The first job loads `notes.csv` into the database; every later job only analyses. Each job waits for the one before it to end (`-hold_jid`), whatever its exit status.
 
 ```bash
-cd /nfsscratch/Users/$USER/nlp-study/repo
-prev=$(qsub -terse ~/nlp-study.job --analyze --csv ./notes.csv)
-for i in $(seq 2 27); do prev=$(qsub -terse -hold_jid "$prev" ~/nlp-study.job --analyze); done
+cd /nfsscratch/Users/$USER/endoscopy-note-extraction/repo
+prev=$(qsub -terse ~/endoscopy-note-extraction.job --analyze --csv ./notes.csv)
+for i in $(seq 2 27); do prev=$(qsub -terse -hold_jid "$prev" ~/endoscopy-note-extraction.job --analyze); done
 qstat -u $USER
 ```
 
@@ -159,7 +159,7 @@ The program stops cleanly when it gets the signal: the log says `Stopped by SIGT
 **Before a long break**, and every few days during a long run, copy the database to durable, PHI-approved storage, because scratch is purged on a schedule. While a job is running, copy the **backup**, a complete, checked copy taken at the start of that job (`data.db` itself may be in the middle of a write). When no job is running, copy `data.db`, which is more recent.
 
 ```bash
-cp /nfsscratch/Users/$USER/nlp-study/repo/data.db.backup /path/to/durable/storage/data.db
+cp /nfsscratch/Users/$USER/endoscopy-note-extraction/repo/data.db.backup /path/to/durable/storage/data.db
 ```
 
 ### Resuming
@@ -173,9 +173,9 @@ qrls <JOB_ID> <JOB_ID> ...
 **If you deleted the jobs**, submit a new chain, without `--csv` since the notes are already in the database:
 
 ```bash
-cd /nfsscratch/Users/$USER/nlp-study/repo
-prev=$(qsub -terse ~/nlp-study.job --analyze)
-for i in $(seq 2 20); do prev=$(qsub -terse -hold_jid "$prev" ~/nlp-study.job --analyze); done
+cd /nfsscratch/Users/$USER/endoscopy-note-extraction/repo
+prev=$(qsub -terse ~/endoscopy-note-extraction.job --analyze)
+for i in $(seq 2 20); do prev=$(qsub -terse -hold_jid "$prev" ~/endoscopy-note-extraction.job --analyze); done
 ```
 
 Replace `20` with the jobs still needed: the hours left at the pace the job logs show, divided by 23, plus a quarter. `python app.py --work-left` gives the notes left per model.
@@ -207,7 +207,7 @@ The program's own safeguards are in [command-line.md](../command-line.md#stoppin
 ## Collecting results
 
 ```bash
-ls -l /nfsscratch/Users/$USER/nlp-study/repo/output/ /nfsscratch/Users/$USER/nlp-study/repo/data.db
+ls -l /nfsscratch/Users/$USER/endoscopy-note-extraction/repo/output/ /nfsscratch/Users/$USER/endoscopy-note-extraction/repo/data.db
 ```
 
 | File | Size at 100,000 notes | Use |
@@ -218,4 +218,4 @@ ls -l /nfsscratch/Users/$USER/nlp-study/repo/output/ /nfsscratch/Users/$USER/nlp
 
 All of them contain PHI. Copy them to durable, PHI-approved storage promptly: scratch is purged on a schedule, and `preserved/` is scratch too. [results-guide.md](../results-guide.md) explains the columns.
 
-The exports are written once and never overwritten. To regenerate them from the database, move both files out of `output/` and submit one job: `qsub ~/nlp-study.job --analyze`.
+The exports are written once and never overwritten. To regenerate them from the database, move both files out of `output/` and submit one job: `qsub ~/endoscopy-note-extraction.job --analyze`.

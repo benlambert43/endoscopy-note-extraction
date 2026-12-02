@@ -4,7 +4,7 @@ What the program is, how a note moves through it, and the rules it is built arou
 
 ## What it does
 
-`nlp-study` is a local, offline pipeline that extracts structured study data from endoscopy procedure notes with large language models served by [Ollama](https://ollama.com) on the same machine.
+`endoscopy-note-extraction` is a local, offline pipeline that extracts structured study data from endoscopy procedure notes with large language models served by [Ollama](https://ollama.com) on the same machine.
 
 1. **Ingest.** Notes are loaded from a CSV into a local SQLite database, `data.db` (`database.py`).
 2. **Extract.** Every note is sent once to each of three models, one model at a time (`data_worker.py`, `llm_analysis.py`). A note too long for the context window is shortened first (`note_shortening.py`).

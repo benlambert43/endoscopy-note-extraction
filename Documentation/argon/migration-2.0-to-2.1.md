@@ -1,6 +1,6 @@
 # Migrating an Argon install from 2.0 to 2.1
 
-The one-time procedure for moving `/nfsscratch/Users/$USER/nlp-study/` from nlp-study 2.0 to 2.1, and a reference for the two scripts that do it, `migrate.sh` and `migrate_db.py`. Everything runs on a **login node** unless it says `qlogin`. Nothing here starts Ollama.
+The one-time procedure for moving `/nfsscratch/Users/$USER/endoscopy-note-extraction/` from endoscopy-note-extraction 2.0 to 2.1, and a reference for the two scripts that do it, `migrate.sh` and `migrate_db.py`. Everything runs on a **login node** unless it says `qlogin`. Nothing here starts Ollama.
 
 ## Which version is installed
 
@@ -17,7 +17,7 @@ A `data.db` written by 2.0 holds a `medgemma:27b@8192` block; `python app.py` li
 An install from before 2.0 must be brought to 2.0 first. `migrate.sh` refuses it and prints the command, which fetches the 2.0 migration script from commit `4e50269`; that script moves `notes.csv`, `data.db` and `output/` aside, because 2.0 does not read the older database. Then run the procedure below.
 
 ```bash
-cd /nfsscratch/Users/$USER/nlp-study/repo && git fetch origin && git show 4e50269:migrate.sh > ~/migrate-2.0.sh && bash ~/migrate-2.0.sh
+cd /nfsscratch/Users/$USER/endoscopy-note-extraction/repo && git fetch origin && git show 4e50269:migrate.sh > ~/migrate-2.0.sh && bash ~/migrate-2.0.sh
 ```
 
 ## What differs between the two versions
@@ -43,13 +43,15 @@ The 2.0 run is not thrown away: every gemma4 and gpt-oss answer is kept, so the 
 - **`output/`**, the write-once 2.0 exports, is moved to the same `preserved/` directory, so the first 2.1 run writes new ones.
 - **`notes.csv`** stays where it is.
 - **The `medgemma:27b` manifest** is removed with the blobs nothing else references (about 17 GB); `setup.sh` then downloads `mistral-small3.2` (about 15 GB).
-- **A 2.0 `~/nlp-study.job`** that requests no GPU is removed, so it cannot be submitted before `setup.sh` writes the 2.1 one.
+- **A 2.0 `~/endoscopy-note-extraction.job`** that requests no GPU is removed, so it cannot be submitted before `setup.sh` writes the 2.1 one.
 
 The first 2.1 job then analyses every note with `mistral-small3.2` and only the requeued notes with gemma4 and gpt-oss, rebuilds the consensus, and writes both exports.
 
 ## The procedure
 
-**1. Make sure no job is running.** The migration refuses while an `nlp-study` job is queued or running, because it changes the database the job writes. Wait for it to finish, or `qdel` it.
+An install whose folders are still named `nlp-study` is moved first, as [setup-and-preflight.md](setup-and-preflight.md#moving-an-install-made-under-the-name-nlp-study) describes; `migrate.sh` does not find it otherwise.
+
+**1. Make sure no job is running.** The migration refuses while an `endoscopy-note-extraction` job is queued or running, because it changes the database the job writes. Wait for it to finish, or `qdel` it.
 
 ```bash
 qstat -u $USER
@@ -58,7 +60,7 @@ qstat -u $USER
 **2. Get the migration script.** The pull brings the checkout to 2.1. It cannot collide with `notes.csv`, `data.db` or `output/`, which git ignores. Pull first: the 2.0 `migrate.sh` would move `data.db` aside without migrating it.
 
 ```bash
-cd /nfsscratch/Users/$USER/nlp-study/repo && git pull --ff-only
+cd /nfsscratch/Users/$USER/endoscopy-note-extraction/repo && git pull --ff-only
 ```
 
 **3. Preview, then migrate.** The database section of the plan should list the three study models, the requeued notes for each of gemma4 and gpt-oss, `retire medgemma:27b@8192`, `clear` for the consensus, and `layout`.
@@ -71,9 +73,9 @@ cd /nfsscratch/Users/$USER/nlp-study/repo && git pull --ff-only
 ./migrate.sh
 ```
 
-Type `yes`. The transcript is in `~/nlp-study-logs/migrate-<timestamp>.log`; its end says where the 2.0 database and exports went. Keep them until a 2.1 run has produced what you need, then copy them to durable storage or delete them.
+Type `yes`. The transcript is in `~/endoscopy-note-extraction-logs/migrate-<timestamp>.log`; its end says where the 2.0 database and exports went. Keep them until a 2.1 run has produced what you need, then copy them to durable storage or delete them.
 
-**4. Fetch the new model and rewrite the job script.** `setup.sh` re-checks the venv, keeps the pinned image, downloads `mistral-small3.2`, writes the 2.1 `~/nlp-study.job` and `~/nlp-study-env.sh`, and runs the static checks. It does not touch `data.db`.
+**4. Fetch the new model and rewrite the job script.** `setup.sh` re-checks the venv, keeps the pinned image, downloads `mistral-small3.2`, writes the 2.1 `~/endoscopy-note-extraction.job` and `~/endoscopy-note-extraction-env.sh`, and runs the static checks. It does not touch `data.db`.
 
 ```bash
 ./setup.sh
@@ -86,13 +88,13 @@ qlogin -q UI-GPU -pe smp 8 -l ngpus=1
 ```
 
 ```bash
-/nfsscratch/Users/$USER/nlp-study/repo/setup.sh && exit
+/nfsscratch/Users/$USER/endoscopy-note-extraction/repo/setup.sh && exit
 ```
 
 Wait for `PREFLIGHT PASSED`, and read the placement line and the seconds per note of `mistral-small3.2`: it should be 100% on the GPU. Then, from a login node:
 
 ```bash
-qsub ~/nlp-study.job --analyze --csv ./notes.csv
+qsub ~/endoscopy-note-extraction.job --analyze --csv ./notes.csv
 ```
 
 The notes are already in the database, so the ingest only reports duplicates. The run header should show every note pending for `mistral-small3.2` and only the requeued long notes for the other two models.
@@ -106,9 +108,9 @@ The notes are already in the database, so the ingest only reports duplicates. Th
 | `this install predates 2.0` | Bring it to 2.0 first with the command the message prints, then run this procedure. |
 | `origin/main ... is still 2.0` | The checkout's view of `origin` is stale or points at a branch without 2.1: fetch, or pass `--branch <branch carrying 2.1>`. |
 | `tracked files are modified in the Argon checkout` | `git stash`, or run `./migrate.sh --reset` to discard them. |
-| `An nlp-study job is queued or running` | Wait for it, or `qdel` it. |
+| `An endoscopy-note-extraction job is queued or running` | Wait for it, or `qdel` it. |
 | `a pipeline run holds data.db.lock` | An interactive run is using the database: let it finish. |
-| `A setup run is active` | Wait, or `rm -rf /nfsscratch/Users/$USER/nlp-study/.setup.lock` if you know it is dead. |
+| `A setup run is active` | Wait, or `rm -rf /nfsscratch/Users/$USER/endoscopy-note-extraction/.setup.lock` if you know it is dead. |
 | `the database step needs the venv` | Run `./setup.sh` (it does not touch `data.db`), then `./migrate.sh` again. |
 
 Running `./migrate.sh` again is always safe: it plans afresh from what is there, and once the install is migrated it reports nothing to do. The database is changed in one transaction after its backup, so it is never half 2.0 and half 2.1.
@@ -116,7 +118,7 @@ Running `./migrate.sh` again is always safe: it plans afresh from what is there,
 To go back, check out 2.0 again and put the copy back:
 
 ```bash
-cp /nfsscratch/Users/$USER/nlp-study/preserved/migrate-2.1-<timestamp>/data.db /nfsscratch/Users/$USER/nlp-study/repo/data.db
+cp /nfsscratch/Users/$USER/endoscopy-note-extraction/preserved/migrate-2.1-<timestamp>/data.db /nfsscratch/Users/$USER/endoscopy-note-extraction/repo/data.db
 ```
 
 ## `migrate.sh` reference
@@ -146,7 +148,7 @@ What it does, by area:
 | `$HOME` | A job script without `#$ -l ngpus=` is removed. The env script is left for `setup.sh` to rewrite. |
 | Processes | An orphaned `ollama serve` on the login node is killed. |
 
-It refuses to run while an `nlp-study` job is queued or running, takes the same lock as `setup.sh`, and honours `NLP_FAST_ROOT`, `NLP_BULK_ROOT`, `NLP_CONTEXT_LENGTH` and `MODEL` the way `setup.sh` does. It is compatible with Bash 4.2 and git 1.8.3.
+It refuses to run while an `endoscopy-note-extraction` job is queued or running, takes the same lock as `setup.sh`, and honours `NLP_FAST_ROOT`, `NLP_BULK_ROOT`, `NLP_CONTEXT_LENGTH` and `MODEL` the way `setup.sh` does. It is compatible with Bash 4.2 and git 1.8.3.
 
 ## `migrate_db.py` reference
 

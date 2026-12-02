@@ -13,11 +13,11 @@ Paths write `$USER`, which is your HawkID on Argon, so the commands can be copie
 Needs internet. Never runs a model.
 
 ```bash
-cd /nfsscratch/Users/$USER/nlp-study/repo
+cd /nfsscratch/Users/$USER/endoscopy-note-extraction/repo
 ./setup.sh
 ```
 
-Running it again is always safe: healthy parts are skipped, broken ones rebuilt, interrupted downloads resumed. It ends with static checks and rewrites `~/nlp-study.job` and `~/nlp-study-env.sh`.
+Running it again is always safe: healthy parts are skipped, broken ones rebuilt, interrupted downloads resumed. It ends with static checks and rewrites `~/endoscopy-note-extraction.job` and `~/endoscopy-note-extraction-env.sh`.
 
 On a first install there is no checkout yet: `setup.sh` clones the repository into place itself, so a copy of the script can be run from anywhere on the login node. If it stops with `No Python >= 3.10 found` (Argon's modules stop at 3.8), point it at the user-built interpreter once; later runs find it through the venv:
 
@@ -30,10 +30,10 @@ NLP_PYTHON=/Users/$USER/temp/build_python/python3.12/bin/python3.12 ./setup.sh
 The notes are PHI: scratch only, never git.
 
 ```bash
-cp /path/to/notes.csv /nfsscratch/Users/$USER/nlp-study/repo/notes.csv
+cp /path/to/notes.csv /nfsscratch/Users/$USER/endoscopy-note-extraction/repo/notes.csv
 ```
 
-The header row must carry `MRN`, `Encounter`, `NoteCsnID`, `NoteDate`, `NoteType` and `Note`, in any case and with the usual other spellings accepted ([command-line.md](../command-line.md#the-input-csv)). Ingesting alone (`source ~/nlp-study-env.sh`, then `python app.py --csv ./notes.csv`) involves no model, so it is safe on a login node and shows whether a file's header is accepted before a job is spent on it.
+The header row must carry `MRN`, `Encounter`, `NoteCsnID`, `NoteDate`, `NoteType` and `Note`, in any case and with the usual other spellings accepted ([command-line.md](../command-line.md#the-input-csv)). Ingesting alone (`source ~/endoscopy-note-extraction-env.sh`, then `python app.py --csv ./notes.csv`) involves no model, so it is safe on a login node and shows whether a file's header is accepted before a job is spent on it.
 
 ## Step 3. Prove the models work, on a compute node
 
@@ -42,7 +42,7 @@ qlogin -q UI-GPU -pe smp 8 -l ngpus=1
 ```
 
 ```bash
-/nfsscratch/Users/$USER/nlp-study/repo/setup.sh
+/nfsscratch/Users/$USER/endoscopy-note-extraction/repo/setup.sh
 ```
 
 Inside the allocation the same script runs every model on a synthetic, PHI-free note and prints, for each: whether it landed on the GPU, its seconds per note, and a projection for the real `notes.csv`.
@@ -56,7 +56,7 @@ exit
 ## Step 4. Submit, from a login node
 
 ```bash
-qsub ~/nlp-study.job --analyze --csv ./notes.csv
+qsub ~/endoscopy-note-extraction.job --analyze --csv ./notes.csv
 ```
 
 That is one job. The full corpus needs a chain of jobs: [running-jobs.md](running-jobs.md#the-full-corpus-a-chain-of-jobs).
@@ -68,11 +68,11 @@ qstat -u $USER
 ```
 
 ```bash
-tail -f /Users/$USER/nlp-study-logs/nlp-study.o<JOB_ID>
+tail -f /Users/$USER/endoscopy-note-extraction-logs/endoscopy-note-extraction.o<JOB_ID>
 ```
 
 ```bash
-ls -l /nfsscratch/Users/$USER/nlp-study/repo/output/
+ls -l /nfsscratch/Users/$USER/endoscopy-note-extraction/repo/output/
 ```
 
 Scratch is purged on a schedule, so copy `output/` and `data.db` to durable, PHI-approved storage promptly. [results-guide.md](../results-guide.md) explains the files.

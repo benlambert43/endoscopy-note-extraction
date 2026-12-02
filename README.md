@@ -1,4 +1,4 @@
-# nlp-study
+# endoscopy-note-extraction
 
 A local, offline pipeline that extracts structured study data from endoscopy procedure notes with language models running on the same machine. For each note it records whether an upper endoscopy and a colonoscopy were performed, which upper endoscope was used, whether duodenal biopsies were taken and how many, and whether a fellow took part, each with the sentence from the note that supports it.
 

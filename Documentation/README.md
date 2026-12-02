@@ -1,6 +1,6 @@
-# nlp-study documentation
+# endoscopy-note-extraction documentation
 
-`nlp-study` extracts structured study data from endoscopy procedure notes with language models that run on the same machine as the notes. The current version is **2.1**.
+`endoscopy-note-extraction` extracts structured study data from endoscopy procedure notes with language models that run on the same machine as the notes. The current version is **2.1**.
 
 The source files carry no comments: what the code does and why is explained in this folder. The `README.md` at the repository root is a short summary that points here.
 

@@ -15,7 +15,7 @@ EXIT_CHANGES = 10
 EXIT_LOCKED = 3
 
 DESCRIPTION = """
-The database step of migrate.sh: brings a data.db written by nlp-study 2.0 to what 2.1
+The database step of migrate.sh: brings a data.db written by endoscopy-note-extraction 2.0 to what 2.1
 expects, so the next --analyze run only does the work 2.1 adds. Run by migrate.sh; it can
 also be run by hand from the repo, with the venv's Python:
 
