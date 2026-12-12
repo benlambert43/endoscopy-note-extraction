@@ -4,13 +4,13 @@ The minimum setup to change the code and run the tests on Windows, macOS or Linu
 
 ## 1. Install Python and git
 
-Use Python 3.10 or newer. The study uses 3.12.14 ([guidelines.md](guidelines.md#platform)).
+Use Python 3.10 or newer. The study uses 3.12.16 ([guidelines.md](guidelines.md#platform)).
 
-| OS | Install |
-| --- | --- |
+| OS      | Install                                                                                                                  |
+| ------- | ------------------------------------------------------------------------------------------------------------------------ |
 | Windows | Python 3.12 from https://www.python.org/downloads/windows/ (tick "Add Python to PATH"), and Git from https://git-scm.com |
-| macOS | `brew install pyenv git`, then `pyenv install 3.12.14` |
-| Linux | `pyenv install 3.12.14`; git from the distribution's package manager |
+| macOS   | `brew install pyenv git`, then `pyenv install 3.12.16`                                                                   |
+| Linux   | `pyenv install 3.12.16`; git from the distribution's package manager                                                     |
 
 ## 2. Clone and create the virtual environment
 

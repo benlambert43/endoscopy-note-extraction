@@ -4,16 +4,16 @@ How to install the program on a Windows, macOS or Linux machine. For the Argon c
 
 ## 1. Prerequisites
 
-| Need | Detail |
-| --- | --- |
-| Python | 3.12.14 is what the study uses (`.python-version`); 3.10 or newer runs |
-| Ollama | Serves the models locally; the version depends on the models ([step 4](#4-install-ollama)) |
-| Disk | About 47 GB for the study models, about 12 GB for the stand-ins |
-| GPU (optional) | 24 GB of VRAM holds each study model; 8 GB holds each stand-in |
+| Need           | Detail                                                                                     |
+| -------------- | ------------------------------------------------------------------------------------------ |
+| Python         | 3.12.16 is what the study uses (`.python-version`); 3.10 or newer runs                     |
+| Ollama         | Serves the models locally; the version depends on the models ([step 4](#4-install-ollama)) |
+| Disk           | About 47 GB for the study models, about 12 GB for the stand-ins                            |
+| GPU (optional) | 24 GB of VRAM holds each study model; 8 GB holds each stand-in                             |
 
 ## 2. Install Python and get the project
 
-With pyenv (macOS, Linux), `pyenv install 3.12.14`; the repository's `.python-version` selects it inside the project directory. On Windows, install Python 3.12 from https://www.python.org/downloads/windows/ and tick "Add Python to PATH".
+With pyenv (macOS, Linux), `pyenv install 3.12.16`; the repository's `.python-version` selects it inside the project directory. On Windows, install Python 3.12 from https://www.python.org/downloads/windows/ and tick "Add Python to PATH".
 
 Clone or copy the repository to a local directory. Run every command below from that directory: the program creates `data.db` and `output/` in the current directory.
 
@@ -55,11 +55,11 @@ Ollama needs internet only to download models. It serves on `127.0.0.1:11434`, t
 
 One machine holds one Ollama version at a time, and the version depends on the models you will run:
 
-| You want to run | Install |
-| --- | --- |
+| You want to run                              | Install                                                                               |
+| -------------------------------------------- | ------------------------------------------------------------------------------------- |
 | The study models, exactly as Argon runs them | Ollama 0.24.0: `curl -fsSL https://ollama.com/install.sh \| OLLAMA_VERSION=0.24.0 sh` |
-| The study models, without matching Argon | Any current release |
-| The stand-ins (`--location local`) | A current release, 0.30.5 or newer (`gemma4:e4b-it-qat` requires it), not 0.24.0 |
+| The study models, without matching Argon     | Any current release                                                                   |
+| The stand-ins (`--location local`)           | A current release, 0.30.5 or newer (`gemma4:e4b-it-qat` requires it), not 0.24.0      |
 
 Why Argon is pinned to 0.24.0 is explained in [reference/models.md](reference/models.md#the-ollama-version-is-fixed-by-argons-gpu-driver).
 
