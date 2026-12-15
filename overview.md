@@ -1,14 +1,5 @@
 ```mermaid
 
----
-title: Endoscopy note extraction pipeline
-config:
-  theme: neutral
-  flowchart:
-    rankSpacing: 32
-    nodeSpacing: 36
-    wrappingWidth: 300
----
 flowchart TD
     IN["Notes CSV file<br/>one row per note"]
 
